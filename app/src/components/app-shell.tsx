@@ -28,6 +28,7 @@ const navGroups: NavGroup[] = [
       { href: "/episodes", label: "Episodes" },
       { href: "/watchlists", label: "Watchlists", badgeKey: "watchlists" },
       { href: "/research", label: "Research" },
+      { href: "/research/returns", label: "Research returns" },
       { href: "/research/library", label: "File library" },
       { href: "/intelligence", label: "Intelligence" },
     ],

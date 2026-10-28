@@ -238,6 +238,10 @@ export function ResearchHome() {
         Library updated {formatWhen(statusQuery.data?.last_indexed_at)}
         {statusQuery.data ? ` · ${statusQuery.data.document_count} documents` : ""}
         {" · "}
+        <Link href="/research/returns" className="underline-offset-2 hover:underline">
+          Returns
+        </Link>
+        {" · "}
         <Link href="/research/library" className="underline-offset-2 hover:underline">
           File library
         </Link>

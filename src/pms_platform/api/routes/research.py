@@ -23,6 +23,7 @@ from pms_platform.documents.coverage import (
     company_overview,
     ensure_research_company,
     list_book_firms,
+    researched_company_returns,
     record_review,
     run_coverage_briefs,
     securities_needing_coverage,
@@ -80,6 +81,17 @@ class EnsureCompanyRequest(BaseModel):
 class EnsureCompanyResponse(BaseModel):
     security_id: str
     display_name: str
+
+
+class ResearchReturnRow(BaseModel):
+    security_id: str
+    name: str
+    nse_symbol: str | None
+    bse_code: str | None
+    added_on: str | None
+    since_added_pct: float | None
+    last_12m_pct: float | None
+    since_selected_pct: float | None
 
 
 class SavedBriefItem(BaseModel):
@@ -477,6 +489,15 @@ def post_company(
         security_id=sec.security_id,
         display_name=sec.canonical_name or sec.portfolio_name,
     )
+
+
+@router.get("/returns", response_model=list[ResearchReturnRow])
+def get_research_returns(
+    from_date: date | None = None,
+    session: Session = Depends(get_db),
+    _user: User | None = Depends(get_current_user),
+) -> list[ResearchReturnRow]:
+    return [ResearchReturnRow(**row) for row in researched_company_returns(session, from_date=from_date)]
 
 
 @router.get("/companies/{security_id}/overview")

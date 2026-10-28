@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -15,7 +16,15 @@ from pms_platform.intelligence.theses import get_active_thesis, get_approved_the
 from pms_platform.models.enums import EpisodeStatus
 from pms_platform.models.episode import InvestmentEpisode
 from pms_platform.models.investment_thesis import InvestmentThesis
-from pms_platform.models.research_document import ResearchAnswerCache, ResearchDocument, ResearchReview
+from pms_platform.analytics.successor_chain import resolve_price_security_id
+from pms_platform.market_data.lookup import lookup_daily_price
+from pms_platform.market_data.price_returns import _pct_return
+from pms_platform.models.research_document import (
+    ResearchAnswerCache,
+    ResearchDocument,
+    ResearchGoal,
+    ResearchReview,
+)
 from pms_platform.models.security import Security
 from pms_platform.models.watchlist import WatchlistMember
 
@@ -391,6 +400,131 @@ def company_overview(session: Session, security_id: str) -> dict[str, object] | 
             for doc in documents
         ],
     }
+
+
+def _as_date(value: datetime | date | None) -> date | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    return value
+
+
+def _researched_ids(session: Session) -> set[str]:
+    ids: set[str] = set()
+    for query in (
+        select(ResearchDocument.security_id).where(
+            ResearchDocument.security_id.is_not(None),
+            ResearchDocument.parse_status == "ok",
+        ),
+        select(InvestmentThesis.security_id).where(
+            InvestmentThesis.status.in_(("active", "approved"))
+        ),
+        select(ResearchAnswerCache.security_id).where(
+            ResearchAnswerCache.request_kind == "brief",
+            ResearchAnswerCache.security_id.is_not(None),
+        ),
+        select(ResearchGoal.security_id),
+        select(Security.security_id).where(Security.verification_status == "RESEARCH"),
+    ):
+        ids.update(sid for sid in session.scalars(query).all() if sid)
+    return ids
+
+
+def _added_on_by_security(session: Session, ids: set[str]) -> dict[str, date]:
+    added: dict[str, date] = {}
+    if not ids:
+        return added
+
+    def bump(sid: str | None, when: datetime | date | None) -> None:
+        day = _as_date(when)
+        if not sid or day is None:
+            return
+        prev = added.get(sid)
+        if prev is None or day < prev:
+            added[sid] = day
+
+    grouped = (
+        (
+            ResearchDocument.security_id,
+            func.min(ResearchDocument.indexed_at),
+            ResearchDocument.security_id.in_(ids),
+        ),
+        (
+            InvestmentThesis.security_id,
+            func.min(InvestmentThesis.created_at),
+            InvestmentThesis.security_id.in_(ids),
+        ),
+        (
+            ResearchAnswerCache.security_id,
+            func.min(ResearchAnswerCache.created_at),
+            ResearchAnswerCache.security_id.in_(ids),
+            ResearchAnswerCache.request_kind == "brief",
+        ),
+        (
+            ResearchGoal.security_id,
+            func.min(ResearchGoal.created_at),
+            ResearchGoal.security_id.in_(ids),
+        ),
+    )
+    for security_col, min_col, *filters in grouped:
+        stmt = select(security_col, min_col).where(*filters).group_by(security_col)
+        for sid, when in session.execute(stmt).all():
+            bump(sid, when)
+    return added
+
+
+def _price_return_pct(session: Session, security_id: str, start: date, end: date) -> float | None:
+    if start > end:
+        return None
+    start_obs = lookup_daily_price(
+        session, resolve_price_security_id(session, security_id, start), start
+    )
+    end_obs = lookup_daily_price(
+        session, resolve_price_security_id(session, security_id, end), end
+    )
+    if start_obs is None or end_obs is None:
+        return None
+    pct = _pct_return(end_obs.adjusted_close, start_obs.adjusted_close)
+    return float(pct) if pct is not None else None
+
+
+def researched_company_returns(
+    session: Session,
+    *,
+    from_date: date | None = None,
+    as_of: date | None = None,
+) -> list[dict[str, object]]:
+    """One row per researched company: since added, last 12 months, since a picked date."""
+    ids = _researched_ids(session)
+    if not ids:
+        return []
+    added_map = _added_on_by_security(session, ids)
+    end = as_of or date.today()
+    twelve = end - timedelta(days=365)
+    securities = {
+        row.security_id: row
+        for row in session.scalars(select(Security).where(Security.security_id.in_(ids))).all()
+    }
+    rows: list[dict[str, object]] = []
+    for sid in sorted(ids, key=lambda item: (securities.get(item).portfolio_name if securities.get(item) else item).casefold()):
+        sec = securities.get(sid)
+        added = added_map.get(sid)
+        rows.append(
+            {
+                "security_id": sid,
+                "name": (sec.canonical_name or sec.portfolio_name) if sec else sid,
+                "nse_symbol": sec.current_nse_symbol if sec else None,
+                "bse_code": sec.bse_code if sec else None,
+                "added_on": added.isoformat() if added else None,
+                "since_added_pct": _price_return_pct(session, sid, added, end) if added else None,
+                "last_12m_pct": _price_return_pct(session, sid, twelve, end),
+                "since_selected_pct": (
+                    _price_return_pct(session, sid, from_date, end) if from_date else None
+                ),
+            }
+        )
+    return rows
 
 
 def documents_changed_for_security(session: Session, security_id: str) -> list[ResearchDocument]:

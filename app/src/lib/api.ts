@@ -1872,6 +1872,23 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  getResearchReturns: (fromDate?: string | null) => {
+    const params = new URLSearchParams();
+    if (fromDate) params.set("from_date", fromDate);
+    const query = params.toString();
+    return request<
+      Array<{
+        security_id: string;
+        name: string;
+        nse_symbol: string | null;
+        bse_code: string | null;
+        added_on: string | null;
+        since_added_pct: number | null;
+        last_12m_pct: number | null;
+        since_selected_pct: number | null;
+      }>
+    >(`/research/returns${query ? `?${query}` : ""}`);
+  },
   getResearchCompany: (securityId: string) =>
     request<ResearchCompanyOverview>(
       `/research/companies/${encodeURIComponent(securityId)}/overview`,

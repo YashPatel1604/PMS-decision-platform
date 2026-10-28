@@ -908,3 +908,53 @@ def test_approve_keeps_one_current_thesis(session: Session, sample_security: Sec
         pass
     else:
         raise AssertionError("creating a thesis as approved must fail")
+
+
+def test_research_returns_use_added_and_selected_dates(
+    session: Session, sample_security: Security, import_batch
+) -> None:
+    from datetime import UTC, date, datetime, timedelta
+    from decimal import Decimal
+
+    from pms_platform.documents.coverage import researched_company_returns
+    from pms_platform.models import DailyPrice
+    from pms_platform.models.research_document import ResearchDocument
+
+    added = date.today() - timedelta(days=20)
+    selected = date.today() - timedelta(days=10)
+    session.add(
+        ResearchDocument(
+            relative_path="returns.md",
+            content_hash="9" * 64,
+            source_root="ui",
+            parse_status="ok",
+            title="TestCo note",
+            security_id=sample_security.security_id,
+            indexed_at=datetime(added.year, added.month, added.day, tzinfo=UTC),
+        )
+    )
+    for trade, close in ((added, "100"), (selected, "120"), (date.today(), "150")):
+        session.add(
+            DailyPrice(
+                security_id=sample_security.security_id,
+                identifier_type="SECURITY_ID",
+                identifier=sample_security.security_id,
+                trade_date=trade,
+                close=Decimal(close),
+                adjusted_close=Decimal(close),
+                adjustment_basis="SPLIT_ONLY",
+                currency="INR",
+                source="fixture",
+                source_file="fixture.csv",
+                source_row=1,
+                source_key=f"fixture|{sample_security.security_id}|{trade}",
+                import_batch_id=import_batch.import_batch_id,
+            )
+        )
+    session.commit()
+    rows = researched_company_returns(session, from_date=selected)
+    assert len(rows) == 1
+    assert rows[0]["security_id"] == sample_security.security_id
+    assert rows[0]["added_on"] == added.isoformat()
+    assert rows[0]["since_added_pct"] == 50.0
+    assert rows[0]["since_selected_pct"] == 25.0
