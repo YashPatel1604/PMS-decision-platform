@@ -8,7 +8,10 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from pms_platform.domain.client_positions import resolve_client_portfolio_book
+from pms_platform.domain.client_positions import (
+    apply_smallcap_edits,
+    resolve_client_portfolio_book,
+)
 from pms_platform.market_data.client_portfolio_parse import (
     book_meta,
     mcap_and_firm_at_price,
@@ -134,7 +137,7 @@ def build_client_portfolio_dashboard(
         empty.update(meta)
         empty["total_value"] = meta["excel_total_value"]
         empty["model_symbols"] = [p.symbol for p in loaded.model]
-        empty["yearly"] = yearly_as_dicts(loaded)
+        empty["yearly"] = apply_smallcap_edits(session, yearly_as_dicts(loaded))
         if book_key == "sca":
             empty["bank_balance"] = meta.get("bank_balance")
             empty["portfolio_total"] = (meta.get("excel_total_value") or 0) + (
@@ -280,7 +283,9 @@ def build_client_portfolio_dashboard(
                 row["percent"] = float(Decimal(str(row["value"])) / total * Decimal(100))
 
     yearly = _patch_portfolio_ytd(
-        yearly_as_dicts(loaded), year=as_of.year, total=total_f or 0.0
+        apply_smallcap_edits(session, yearly_as_dicts(loaded)),
+        year=as_of.year,
+        total=total_f or 0.0,
     )
 
     run = latest_committed_run(session, as_of)

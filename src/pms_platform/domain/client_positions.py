@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from pms_platform.market_data.client_portfolio_parse import mcap_and_firm_at_price
 from pms_platform.models.change_request import ChangeOperation, ChangeRequest
-from pms_platform.models.client_book_settings import ClientBookSettings
+from pms_platform.models.client_book_settings import BseSmallcapYearEdit, ClientBookSettings
 from pms_platform.models.client_position import ClientPosition
 from pms_platform.read_context import ReadContext, ReadMode
 
@@ -174,6 +174,54 @@ def set_bank_balance(
     settings.updated_by = updated_by
     session.flush()
     return settings.bank_balance
+
+
+def set_smallcap_year(
+    session: Session,
+    *,
+    year: int,
+    start: Decimal | None,
+    end: Decimal | None,
+    updated_by: int | None,
+) -> BseSmallcapYearEdit:
+    """Upsert one year's SmallCap Start/End. A field left as None keeps its saved value."""
+    row = session.get(BseSmallcapYearEdit, year)
+    if row is None:
+        row = BseSmallcapYearEdit(year=year)
+        session.add(row)
+    if start is not None:
+        row.start = start
+    if end is not None:
+        row.end = end
+    row.updated_by = updated_by
+    session.flush()
+    return row
+
+
+def apply_smallcap_edits(session: Session, yearly: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Overlay saved SmallCap Start/End on the workbook series and refresh Return/Cum."""
+    edits = {row.year: row for row in session.scalars(select(BseSmallcapYearEdit)).all()}
+    if not edits:
+        return yearly
+    for series in yearly:
+        if "SMALLCAP" not in str(series.get("name", "")).upper().replace(" ", ""):
+            continue
+        rows = series.get("rows") or []
+        for row in rows:
+            edit = edits.get(row.get("year"))
+            if edit is None:
+                continue
+            if edit.start is not None:
+                row["start"] = float(edit.start)
+            if edit.end is not None:
+                row["end"] = float(edit.end)
+            start, end = row.get("start"), row.get("end")
+            if start and end is not None:
+                row["return_pct"] = (end / start - 1.0) * 100.0
+            first = next((r["start"] for r in rows if r.get("start")), None)
+            if first and end is not None:
+                row["cum_pct"] = (end / first - 1.0) * 100.0
+    return yearly
 
 
 def _active_overlay_ops(

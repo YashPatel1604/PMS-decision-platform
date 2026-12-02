@@ -634,7 +634,7 @@ function YearlyTable({
     if (stored?.end != null) next[draftKey(editableYear, "end")] = stored.end;
     setDrafts(next);
     if (stored?.start != null || stored?.end != null) {
-      setSaveNote("Using browser-saved values (Excel write was unavailable earlier).");
+      setSaveNote("Using values saved in this browser (the server save failed earlier).");
     }
     setReady(true);
   }, [editableYear]);
@@ -686,15 +686,15 @@ function YearlyTable({
       const cleaned = { ...stored };
       delete cleaned[field];
       saveSmallcapYearEdit(year, cleaned.start == null && cleaned.end == null ? null : cleaned);
-      setSaveNote("Saved to Excel.");
+      setSaveNote("Saved.");
       void queryClient.invalidateQueries({ queryKey: ["client-portfolio-dashboard"] });
     } catch (err) {
       const text = String(parsed);
       setDrafts((d) => ({ ...d, [draftKey(year, field)]: text }));
       const stored = loadSmallcapEdits()[String(year)] ?? {};
       saveSmallcapYearEdit(year, { ...stored, [field]: text });
-      const detail = err instanceof Error ? apiDetail(err) : "Excel save failed";
-      setSaveNote(`Could not save to Excel (${detail}). Kept in this browser instead.`);
+      const detail = err instanceof Error ? apiDetail(err) : "save failed";
+      setSaveNote(`Could not save (${detail}). Kept in this browser instead.`);
     } finally {
       setSaving(false);
     }
@@ -711,7 +711,7 @@ function YearlyTable({
               {block.name}
               {editableYear != null ? (
                 <span className="ml-2 font-normal normal-case tracking-normal text-stone-500">
-                  (edit Start/End for {editableYear} — Excel first, browser backup)
+                  (edit Start/End for {editableYear}; saved on the server)
                 </span>
               ) : null}
             </th>

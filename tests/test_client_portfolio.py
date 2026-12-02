@@ -275,3 +275,35 @@ def test_mcap_factor_parsed_when_excel_cache_missing(tmp_path: Path) -> None:
     assert pos.mcap_factor is not None
     assert abs(pos.mcap_factor - Decimal("19.11") / 2) < Decimal("0.0001")
 
+
+
+def test_smallcap_year_edit_is_stored_in_db_and_leaves_workbook_alone(session, tmp_path: Path) -> None:
+    from pms_platform.domain.client_positions import apply_smallcap_edits, set_smallcap_year
+
+    workbook = tmp_path / "PMS_ClientPortfolio.xlsx"
+    workbook.write_bytes(b"untouched")
+    yearly = [
+        {"name": "Portfolio", "rows": [{"year": 2026, "start": 10.0, "end": 11.0, "return_pct": 10.0, "cum_pct": 10.0}]},
+        {
+            "name": "BSESmallCap",
+            "rows": [
+                {"year": 2025, "start": 100.0, "end": 110.0, "return_pct": 10.0, "cum_pct": 10.0},
+                {"year": 2026, "start": 110.0, "end": 120.0, "return_pct": 9.1, "cum_pct": 20.0},
+            ],
+        },
+    ]
+    assert apply_smallcap_edits(session, [dict(s) for s in yearly]) == yearly
+
+    set_smallcap_year(session, year=2026, start=None, end=Decimal("132"), updated_by=None)
+    set_smallcap_year(session, year=2026, start=Decimal("100"), end=None, updated_by=None)
+    session.commit()
+
+    out = apply_smallcap_edits(session, yearly)
+    portfolio, small = out
+    assert portfolio["rows"][0]["end"] == 11.0
+    row = small["rows"][1]
+    assert (row["start"], row["end"]) == (100.0, 132.0)
+    assert round(row["return_pct"], 2) == 32.0
+    assert round(row["cum_pct"], 2) == 32.0
+    assert small["rows"][0]["end"] == 110.0
+    assert workbook.read_bytes() == b"untouched"

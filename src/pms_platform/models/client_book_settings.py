@@ -21,3 +21,17 @@ class ClientBookSettings(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+
+class BseSmallcapYearEdit(Base):
+    """Hand-entered BSE SmallCap Start/End for a year; overlays the workbook, never rewrites it."""
+
+    __tablename__ = "bse_smallcap_year_edits"
+
+    year: Mapped[int] = mapped_column(Integer, primary_key=True)
+    start: Mapped[Decimal | None] = mapped_column(Numeric(20, 4))
+    end: Mapped[Decimal | None] = mapped_column(Numeric(20, 4))
+    updated_by: Mapped[int | None] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )

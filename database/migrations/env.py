@@ -8,6 +8,7 @@ from pms_platform.db.base import Base
 from pms_platform.models import (  # noqa: F401
     AuditEvent,
     BenchmarkTri,
+    BseSmallcapYearEdit,
     ChangeOperation,
     ChangeRequest,
     ClientPosition,

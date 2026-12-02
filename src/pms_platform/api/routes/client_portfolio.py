@@ -14,13 +14,13 @@ from pms_platform.domain.client_positions import (
     apply_approved_qty_change,
     official_qty_map,
     set_bank_balance,
+    set_smallcap_year,
     update_position_fields,
 )
 from pms_platform.feature_flags import approval_workflow_enabled
 from pms_platform.market_data.client_portfolio_dashboard import (
     build_client_portfolio_dashboard,
 )
-from pms_platform.market_data.client_portfolio_parse import write_bse_smallcap_year
 from pms_platform.market_data.daily_edit_bhav import write_sca_bank_balance
 from pms_platform.models.user import User
 from pms_platform.read_context import ReadContext
@@ -170,10 +170,13 @@ def patch_position_fields(
 
 @router.patch("/bse-smallcap-year")
 def patch_bse_smallcap_year(
+    request: Request,
     year: int = Body(...),
     start: float | None = Body(default=None),
     end: float | None = Body(default=None),
+    session: Session = Depends(get_db),
 ) -> dict:
+    """Save to the database. The Excel workbook is not rewritten, so its formulas keep their values."""
     if start is None and end is None:
         raise HTTPException(status_code=400, detail="Provide start and/or end")
     try:
@@ -181,19 +184,20 @@ def patch_bse_smallcap_year(
         end_d = Decimal(str(end)) if end is not None else None
     except (InvalidOperation, ValueError) as exc:
         raise HTTPException(status_code=400, detail="start/end must be numbers") from exc
-    try:
-        return write_bse_smallcap_year(year=year, start=start_d, end=end_d)
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except PermissionError as exc:
-        raise HTTPException(
-            status_code=409,
-            detail="Workbook is locked or read-only. Close Excel and retry.",
-        ) from exc
-    except OSError as exc:
-        raise HTTPException(status_code=503, detail=f"Could not save workbook: {exc}") from exc
+    user = _user(request)
+    row = set_smallcap_year(
+        session,
+        year=year,
+        start=start_d,
+        end=end_d,
+        updated_by=user.user_id if user else None,
+    )
+    session.commit()
+    return {
+        "year": row.year,
+        "start": float(row.start) if row.start is not None else None,
+        "end": float(row.end) if row.end is not None else None,
+    }
 
 
 @router.patch("/bank-balance")
