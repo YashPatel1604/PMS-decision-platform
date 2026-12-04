@@ -175,6 +175,9 @@ def build_client_portfolio_dashboard(
 
         row: dict[str, Any] = {
             "symbol": pos.symbol,
+            "nse_symbol": (
+                listed if (listed := bhav_symbol(pos.symbol)) != pos.symbol.strip().upper() else None
+            ),
             "qty": float(pos.qty),
             "stocks_qty": float(stocks_qty) if stocks_qty is not None else None,
             "qty_mismatch": qty_mismatch,

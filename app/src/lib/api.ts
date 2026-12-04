@@ -941,6 +941,7 @@ export type ChartsDashboard = {
 
 export type ClientPortfolioHolding = {
   symbol: string;
+  nse_symbol?: string | null;
   qty: number;
   proposed_qty?: number | null;
   approved_qty?: number | null;

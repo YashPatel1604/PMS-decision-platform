@@ -78,7 +78,7 @@ export function ClientPortfolioView({
     const rows = [...(data?.holdings ?? [])].sort((a, b) =>
       a.symbol.localeCompare(b.symbol, undefined, { sensitivity: "base" }),
     );
-    return q ? rows.filter((r) => r.symbol.toLowerCase().includes(q)) : rows;
+    return q ? rows.filter((r) => `${r.symbol} ${r.nse_symbol ?? ""}`.toLowerCase().includes(q)) : rows;
   }, [data?.holdings, q]);
 
   const openInPivot = () => {
@@ -367,7 +367,7 @@ function ModelTable({
           <tbody>
             {rows.map((row) => (
               <tr key={row.symbol} className="border-t border-stone-100">
-                <td className="px-3 py-1.5 font-medium">{row.symbol}</td>
+                <td className="px-3 py-1.5 font-medium">{row.nse_symbol ?? row.symbol}</td>
                 <td className="px-3 py-1.5 text-right tabular-nums">
                   {qtyEditable ? (
                     <input
