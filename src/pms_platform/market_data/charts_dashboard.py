@@ -13,8 +13,10 @@ from sqlalchemy.orm import Session
 from pms_platform.domain.charts_rows import (
     merge_db_into_parsed,
     parsed_rows_from_db,
+    raise_range_to_today,
     sync_rows_from_parse,
 )
+from pms_platform.market_data.client_portfolio_dashboard import bhav_symbol
 from pms_platform.feature_flags import approval_workflow_enabled
 from pms_platform.market_data.client_portfolio_parse import _to_decimal
 from pms_platform.market_data.daily_edit_bhav import charts_workbook_path
@@ -121,9 +123,25 @@ def _levels(high: Decimal | None, low: Decimal | None) -> dict[str, Decimal | No
 
 
 def _pick_bar(eq: dict[str, Any], be: dict[str, Any], symbol: str, series: str) -> Any | None:
+    key = bhav_symbol(symbol)
     if series == "BE":
-        return be.get(symbol) or eq.get(symbol)
-    return eq.get(symbol) or be.get(symbol)
+        return be.get(key) or eq.get(key)
+    return eq.get(key) or be.get(key)
+
+
+def _extend_to_today(
+    high: Decimal | None, low: Decimal | None, bar: Any
+) -> tuple[Decimal | None, Decimal | None]:
+    """Raise High / lower Low when today's bhav prints a new extreme."""
+    if bar is None:
+        return high, low
+    day_high = Decimal(bar.high)
+    day_low = Decimal(bar.low)
+    if high is not None and day_high > high:
+        high = day_high
+    if low is not None and day_low < low:
+        low = day_low
+    return high, low
 
 
 def build_charts_dashboard(
@@ -179,8 +197,21 @@ def build_charts_dashboard(
     missing: list[str] = []
     out_rows: list[dict[str, Any]] = []
     for raw in names:
-        levels = _levels(raw["high"], raw["low"])
         bar = _pick_bar(eq, be, raw["symbol"], raw["series"])
+        high = raw["high"]
+        low = raw["low"]
+        if as_of == dates[0] and bar is not None:
+            extended_high, extended_low = _extend_to_today(high, low, bar)
+            if (extended_high, extended_low) != (high, low) and workflow:
+                raise_range_to_today(
+                    session,
+                    int(raw["excel_row"]),
+                    high=extended_high,
+                    low=extended_low,
+                )
+                high, low = extended_high, extended_low
+        raw = {**raw, "high": high, "low": low}
+        levels = _levels(high, low)
         bhav_close = Decimal(bar.close) if bar is not None else None
         # Typed Excel close overrides bhav (after user edit); formulas still use bhav.
         close = raw.get("excel_close") if raw.get("excel_close") is not None else bhav_close

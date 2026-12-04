@@ -186,6 +186,29 @@ def reimport_rows_from_parse(
     return {"added": added, "removed": removed, "updated": updated}
 
 
+def raise_range_to_today(
+    session: Session,
+    excel_row: int,
+    *,
+    high: Decimal | None,
+    low: Decimal | None,
+) -> None:
+    """Keep a broken high or low. Never pulls a level back inside today's range."""
+    row = session.get(ChartsRangeRow, excel_row)
+    if row is None:
+        return
+    changed = False
+    if high is not None and (row.high is None or high > row.high):
+        row.high = high
+        changed = True
+    if low is not None and (row.low is None or low < row.low):
+        row.low = low
+        changed = True
+    if changed:
+        row.row_version = row.row_version + 1
+        session.flush()
+
+
 def apply_row_patch(
     session: Session,
     *,

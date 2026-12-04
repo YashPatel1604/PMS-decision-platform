@@ -163,3 +163,38 @@ def test_write_charts_range_hlc(tmp_path: Path, monkeypatch) -> None:
     assert rows[0]["high"] == Decimal("1700")
     assert rows[0]["low"] == Decimal("1100")
     assert rows[0]["excel_close"] == Decimal("1500")
+
+
+def test_today_extreme_raises_high_and_low(session, tmp_path, monkeypatch) -> None:
+    path = tmp_path / "Charts - Copy.xlsx"
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Range "
+    ws.append(["Name", "High", "Low"])
+    ws.append([None, None, None])
+    ws.append(["Reliance", 1420, 1410])
+    wb.save(path)
+    wb.close()
+    monkeypatch.setattr(
+        "pms_platform.market_data.nse_bhav_store.settings.upload_dir",
+        str(tmp_path),
+    )
+    monkeypatch.setattr(
+        "pms_platform.market_data.charts_dashboard.charts_workbook_path",
+        lambda folder=None: path,
+    )
+    monkeypatch.setattr(
+        "pms_platform.market_data.charts_dashboard.approval_workflow_enabled",
+        lambda: True,
+    )
+    sync_bhav_file(session, FIXTURES / "bhav_2026-08-19.csv")
+    session.commit()
+
+    first = build_charts_dashboard(session, as_of=date(2026, 8, 19))["rows"][0]
+    assert first["high"] == 1430.0
+    assert first["low"] == 1400.0
+    session.commit()
+
+    again = build_charts_dashboard(session, as_of=date(2026, 8, 19))["rows"][0]
+    assert again["high"] == 1430.0
+    assert again["low"] == 1400.0
