@@ -44,8 +44,18 @@ def _pivot_from_bar(bar: Any, *, as_of: date) -> dict[str, Any]:
     ).as_dict()
 
 
+# Workbook name vs NSE bhav symbol. HEG Graphite trades as HEGRAPHITE (BE).
+_BHAV_ALIASES = {"HEGGRAPHITE": "HEGRAPHITE"}
+
+
+def bhav_symbol(symbol: str) -> str:
+    key = symbol.strip().upper()
+    return _BHAV_ALIASES.get(key, key)
+
+
 def _pick_bar(eq_map: dict[str, Any], be_map: dict[str, Any], symbol: str) -> Any | None:
-    return eq_map.get(symbol) or be_map.get(symbol)
+    key = bhav_symbol(symbol)
+    return eq_map.get(key) or be_map.get(key)
 
 
 def _fill_ramprasath(row: dict[str, Any], pos: Any) -> None:
@@ -215,7 +225,7 @@ def build_client_portfolio_dashboard(
             stocks_qty=stocks_qty if stocks_qty is not None else pos.qty,
         )
         factor = pos.mcap_factor
-        vol_exp = vol_exp_by_symbol.get(pos.symbol)
+        vol_exp = vol_exp_by_symbol.get(bhav_symbol(pos.symbol))
         row.update(
             {
                 "series": bar.series,

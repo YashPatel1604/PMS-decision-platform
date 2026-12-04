@@ -307,3 +307,12 @@ def test_smallcap_year_edit_is_stored_in_db_and_leaves_workbook_alone(session, t
     assert round(row["cum_pct"], 2) == 32.0
     assert small["rows"][0]["end"] == 110.0
     assert workbook.read_bytes() == b"untouched"
+
+
+def test_heggraphite_uses_nse_bhav_symbol() -> None:
+    from pms_platform.market_data.client_portfolio_dashboard import bhav_symbol, _pick_bar
+
+    assert bhav_symbol("HEGGraphite") == "HEGRAPHITE"
+    bar = _pick_bar({}, {"HEGRAPHITE": "be-bar"}, "HEGGRAPHITE")
+    assert bar == "be-bar"
+    assert _pick_bar({"HEGAM": "eq"}, {}, "HEGAM") == "eq"
