@@ -218,7 +218,30 @@ def add_chart_row(
     )
     session.add(row)
     session.flush()
+    populate_new_chart_row(session, row)
     return row
+
+
+def populate_new_chart_row(session: Session, row: ChartsRangeRow) -> None:
+    """Fill a new row from the latest bhav so High, Low, and weekly close are not blank."""
+    from pms_platform.market_data.client_portfolio_dashboard import bhav_symbol
+    from pms_platform.market_data.nse_bhav_store import available_trade_dates, load_day_bars
+
+    dates = available_trade_dates(session)
+    if not dates:
+        raise ValueError("No bhav loaded yet. Pull bhav first.")
+    as_of = dates[0]
+    key = bhav_symbol(row.symbol)
+    eq = {bar.symbol: bar for bar in load_day_bars(session, as_of, series="EQ")}
+    be = {bar.symbol: bar for bar in load_day_bars(session, as_of, series="BE")}
+    bar = eq.get(key) or be.get(key)
+    if bar is None:
+        raise ValueError(f"No bhav price for {row.symbol}. Pull bhav, or check the symbol.")
+    row.high = bar.high
+    row.low = bar.low
+    row.weekly_close = bar.close
+    row.weekly_close_date = as_of.isoformat()
+    session.flush()
 
 
 def remove_chart_row(session: Session, excel_row: int) -> None:

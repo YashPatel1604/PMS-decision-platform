@@ -226,9 +226,18 @@ def test_added_stock_stays_and_removed_stock_does_not_return(session, tmp_path, 
     remove_chart_row(session, reliance["excel_row"])
     session.commit()
 
-    symbols = [row["symbol"] for row in build_charts_dashboard(session, as_of=date(2026, 8, 19))["rows"]]
-    assert "INFY" in symbols
+    rows = build_charts_dashboard(session, as_of=date(2026, 8, 19))["rows"]
+    symbols = [row["symbol"] for row in rows]
     assert "RELIANCE" not in symbols
+    infy = next(row for row in rows if row["symbol"] == "INFY")
+    assert infy["high"] == 1530.0
+    assert infy["low"] == 1500.0
+    assert infy["close"] == 1520.0
+    assert infy["prev_close"] is not None
+    assert infy["difference"] == 30.0
+    assert infy["trg_13"] is not None
+    assert infy["weekly_close"] == 1520.0
+    assert infy["weekly_close_date"] == "2026-08-19"
     try:
         add_chart_row(session, symbol="INFY")
     except ValueError:

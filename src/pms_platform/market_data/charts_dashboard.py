@@ -132,9 +132,9 @@ def _extend_to_today(
         return high, low
     day_high = Decimal(bar.high)
     day_low = Decimal(bar.low)
-    if high is not None and day_high > high:
+    if high is None or day_high > high:
         high = day_high
-    if low is not None and day_low < low:
+    if low is None or day_low < low:
         low = day_low
     return high, low
 
