@@ -373,7 +373,7 @@ function RangeTable({
 }
 
 const cellInput =
-  "w-full min-w-[5rem] rounded border border-stone-200 bg-white px-1.5 py-1 text-sm tabular-nums outline-none ring-emerald-600/30 focus:ring-2";
+  "w-full min-w-[5rem] rounded border border-stone-200 px-1.5 py-1 text-sm tabular-nums outline-none ring-emerald-600/30 focus:ring-2";
 
 function RangeRow({
   row,
@@ -425,12 +425,13 @@ function RangeRow({
   };
 
   const rowTone = d.below_low
-    ? "bg-red-50"
+    ? "bg-red-200"
     : d.above_high
-      ? "bg-blue-50"
+      ? "bg-blue-200"
       : d.below_trg_89
         ? "bg-amber-50"
         : "";
+  const inputBg = d.below_low || d.above_high ? "bg-transparent" : "bg-white";
 
   return (
     <tr className={`border-t border-stone-100 ${rowTone}`}>
@@ -445,7 +446,7 @@ function RangeRow({
       </td>
       <td className="px-1 py-1">
         <input
-          className={`${cellInput} text-right`}
+          className={`${cellInput} ${inputBg} text-right`}
           value={high}
           onChange={(e) => setHigh(e.target.value)}
           onBlur={() => commitField("high", high, row.high)}
@@ -455,7 +456,7 @@ function RangeRow({
       </td>
       <td className="px-1 py-1">
         <input
-          className={`${cellInput} text-right`}
+          className={`${cellInput} ${inputBg} text-right`}
           value={low}
           onChange={(e) => setLow(e.target.value)}
           onBlur={() => commitField("low", low, row.low)}
@@ -473,8 +474,8 @@ function RangeRow({
       <td className="px-3 py-1.5 text-right tabular-nums">{pct(d.pct_from_lows)}</td>
       <td className="px-1 py-1">
         <input
-          className={`${cellInput} text-right ${
-            d.below_low ? "text-red-700" : d.above_high ? "text-blue-700" : ""
+          className={`${cellInput} ${inputBg} text-right ${
+            d.below_low ? "text-red-900" : d.above_high ? "text-blue-900" : ""
           }`}
           value={close}
           onChange={(e) => setClose(e.target.value)}
@@ -547,7 +548,7 @@ function WeeklyCells({ row }: { row: ChartsRangeRow }) {
     <>
       <td className="px-1 py-1">
         <input
-          className={`${cellInput} text-right`}
+          className={`${cellInput} bg-white text-right`}
           value={close}
           onChange={(e) => setClose(e.target.value)}
           onBlur={commit}
@@ -557,7 +558,7 @@ function WeeklyCells({ row }: { row: ChartsRangeRow }) {
       </td>
       <td className="px-1 py-1">
         <input
-          className={cellInput}
+          className={`${cellInput} bg-white`}
           value={sr}
           onChange={(e) => setSr(e.target.value)}
           onBlur={commit}
@@ -566,7 +567,7 @@ function WeeklyCells({ row }: { row: ChartsRangeRow }) {
       </td>
       <td className="px-1 py-1">
         <input
-          className={cellInput}
+          className={`${cellInput} bg-white`}
           value={wkDate}
           onChange={(e) => setWkDate(e.target.value)}
           onBlur={commit}
