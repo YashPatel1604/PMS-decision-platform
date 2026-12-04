@@ -149,9 +149,11 @@ export function ChartsView() {
         r.symbol.toLowerCase().includes(q) ||
         r.name.toLowerCase().includes(q),
     );
+    const byName = (a: { name: string }, b: { name: string }) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
     return {
-      holdings: match.filter((r) => r.section !== "fno"),
-      fno: match.filter((r) => r.section === "fno"),
+      holdings: match.filter((r) => r.section !== "fno").sort(byName),
+      fno: match.filter((r) => r.section === "fno").sort(byName),
     };
   }, [data?.rows, q]);
 
