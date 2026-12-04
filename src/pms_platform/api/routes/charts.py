@@ -8,7 +8,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from pms_platform.api.deps import get_db
-from pms_platform.domain.charts_rows import apply_row_patch
+from pms_platform.domain.charts_rows import add_chart_row, apply_row_patch, remove_chart_row
 from pms_platform.feature_flags import approval_workflow_enabled
 from pms_platform.market_data.charts_dashboard import (
     build_charts_dashboard,
@@ -33,6 +33,40 @@ def charts_dashboard(
     if approval_workflow_enabled():
         session.commit()
     return result
+
+
+@router.post("/rows", status_code=201)
+def post_chart_row(
+    request: Request,
+    symbol: str = Body(..., embed=True),
+    session: Session = Depends(get_db),
+) -> dict:
+    if not approval_workflow_enabled():
+        raise HTTPException(status_code=409, detail="Adding a stock needs the shared chart list")
+    user = _user(request)
+    try:
+        row = add_chart_row(session, symbol=symbol, updated_by=user.user_id if user else None)
+        session.commit()
+    except ValueError as exc:
+        session.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"excel_row": row.excel_row, "symbol": row.symbol, "name": row.name}
+
+
+@router.delete("/rows/{excel_row}")
+def delete_chart_row(
+    excel_row: int,
+    session: Session = Depends(get_db),
+) -> dict:
+    if not approval_workflow_enabled():
+        raise HTTPException(status_code=409, detail="Removing a stock needs the shared chart list")
+    try:
+        remove_chart_row(session, excel_row)
+        session.commit()
+    except ValueError as exc:
+        session.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"excel_row": excel_row}
 
 
 @router.patch("/levels")

@@ -198,3 +198,40 @@ def test_today_extreme_raises_high_and_low(session, tmp_path, monkeypatch) -> No
     again = build_charts_dashboard(session, as_of=date(2026, 8, 19))["rows"][0]
     assert again["high"] == 1430.0
     assert again["low"] == 1400.0
+
+
+def test_added_stock_stays_and_removed_stock_does_not_return(session, tmp_path, monkeypatch) -> None:
+    from pms_platform.domain.charts_rows import add_chart_row, remove_chart_row
+
+    path = tmp_path / "Charts - Copy.xlsx"
+    _range_book(path)
+    monkeypatch.setattr(
+        "pms_platform.market_data.nse_bhav_store.settings.upload_dir",
+        str(tmp_path),
+    )
+    monkeypatch.setattr(
+        "pms_platform.market_data.charts_dashboard.charts_workbook_path",
+        lambda folder=None: path,
+    )
+    monkeypatch.setattr(
+        "pms_platform.market_data.charts_dashboard.approval_workflow_enabled",
+        lambda: True,
+    )
+    sync_bhav_file(session, FIXTURES / "bhav_2026-08-19.csv")
+    session.commit()
+
+    seeded = build_charts_dashboard(session, as_of=date(2026, 8, 19))
+    reliance = next(row for row in seeded["rows"] if row["symbol"] == "RELIANCE")
+    add_chart_row(session, symbol="infy")
+    remove_chart_row(session, reliance["excel_row"])
+    session.commit()
+
+    symbols = [row["symbol"] for row in build_charts_dashboard(session, as_of=date(2026, 8, 19))["rows"]]
+    assert "INFY" in symbols
+    assert "RELIANCE" not in symbols
+    try:
+        add_chart_row(session, symbol="INFY")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("duplicate symbol must be rejected")

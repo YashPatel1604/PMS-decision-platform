@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pms_platform.models.charts_range import ChartsRangeRow
@@ -184,6 +184,49 @@ def reimport_rows_from_parse(
         row.row_version = row.row_version + 1
     session.flush()
     return {"added": added, "removed": removed, "updated": updated}
+
+
+def dashboard_rows(session: Session, parsed: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """The saved list. Seed it from the workbook once; later adds and removes stay."""
+    count = session.scalar(select(func.count()).select_from(ChartsRangeRow)) or 0
+    if count == 0 and parsed:
+        sync_rows_from_parse(session, parsed)
+        session.flush()
+    return parsed_rows_from_db(session)
+
+
+def add_chart_row(
+    session: Session,
+    *,
+    symbol: str,
+    updated_by: int | None = None,
+) -> ChartsRangeRow:
+    cleaned = "".join(symbol.upper().split())
+    if len(cleaned) < 2:
+        raise ValueError("Enter a symbol")
+    taken = session.scalar(select(ChartsRangeRow).where(ChartsRangeRow.symbol == cleaned))
+    if taken is not None:
+        raise ValueError(f"{cleaned} is already on the chart")
+    next_row = (session.scalar(select(func.max(ChartsRangeRow.excel_row))) or 0) + 1
+    row = ChartsRangeRow(
+        excel_row=next_row,
+        symbol=cleaned,
+        name=cleaned,
+        section="holdings",
+        row_version=1,
+        updated_by=updated_by,
+    )
+    session.add(row)
+    session.flush()
+    return row
+
+
+def remove_chart_row(session: Session, excel_row: int) -> None:
+    row = session.get(ChartsRangeRow, excel_row)
+    if row is None:
+        raise ValueError("That stock is not on the chart")
+    session.delete(row)
+    session.flush()
 
 
 def raise_range_to_today(

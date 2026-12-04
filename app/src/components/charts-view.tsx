@@ -100,6 +100,7 @@ export function ChartsView() {
   const queryClient = useQueryClient();
   const [asOf, setAsOf] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [addSymbol, setAddSymbol] = useState("");
   const [fetchMsg, setFetchMsg] = useState<string | null>(null);
   const [pullDate, setPullDate] = useState(todayIstInput);
   const [corrPcts, setCorrPcts] = useState(loadCorrPcts);
@@ -117,6 +118,14 @@ export function ChartsView() {
     queryFn: () => api.getChartsDashboard(asOf),
   });
   const data = dashQuery.data;
+
+  const addRow = useMutation({
+    mutationFn: () => api.addChartRow(addSymbol),
+    onSuccess: () => {
+      setAddSymbol("");
+      void queryClient.invalidateQueries({ queryKey: ["charts-dashboard"] });
+    },
+  });
 
   const fetchNse = useMutation({
     mutationFn: () => api.fetchNseBhav(pullDate || null),
@@ -272,13 +281,40 @@ export function ChartsView() {
         </p>
       ) : null}
 
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Filter by name…"
-        className="w-full max-w-xs rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm shadow-sm outline-none ring-emerald-600/30 focus:ring-2"
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Filter by name…"
+          className="w-full max-w-xs rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm shadow-sm outline-none ring-emerald-600/30 focus:ring-2"
+        />
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (addSymbol.trim()) addRow.mutate();
+          }}
+        >
+          <input
+            value={addSymbol}
+            onChange={(e) => setAddSymbol(e.target.value)}
+            placeholder="Symbol to add"
+            aria-label="Symbol to add"
+            className="w-40 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm shadow-sm outline-none ring-emerald-600/30 focus:ring-2"
+          />
+          <button
+            type="submit"
+            disabled={addRow.isPending || addSymbol.trim().length < 2}
+            className="rounded-lg border border-stone-800 px-3 py-2 text-sm disabled:opacity-50"
+          >
+            {addRow.isPending ? "Adding…" : "Add stock"}
+          </button>
+        </form>
+        {addRow.isError ? (
+          <p className="text-sm text-red-800">{apiDetail(addRow.error as Error)}</p>
+        ) : null}
+      </div>
 
       {dashQuery.isLoading ? <p className="text-stone-600">Loading…</p> : null}
       {dashQuery.isError ? (
@@ -432,11 +468,25 @@ function RangeRow({
         ? "bg-amber-50"
         : "";
   const inputBg = d.below_low || d.above_high ? "bg-transparent" : "bg-white";
+  const remove = useMutation({
+    mutationFn: () => api.deleteChartRow(row.excel_row),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["charts-dashboard"] });
+    },
+  });
 
   return (
     <tr className={`border-t border-stone-100 ${rowTone}`}>
       <td className="px-3 py-1.5 font-medium">
         {row.name}
+        <button
+          type="button"
+          className="ml-2 text-xs font-normal text-stone-500 underline-offset-2 hover:underline disabled:opacity-50"
+          disabled={remove.isPending}
+          onClick={() => remove.mutate()}
+        >
+          {remove.isPending ? "Removing…" : "Remove"}
+        </button>
         {row.missing_bhav ? (
           <span className="ml-2 text-xs font-normal text-amber-700">no bhav</span>
         ) : null}

@@ -10,12 +10,7 @@ from typing import Any
 from openpyxl import load_workbook
 from sqlalchemy.orm import Session
 
-from pms_platform.domain.charts_rows import (
-    merge_db_into_parsed,
-    parsed_rows_from_db,
-    raise_range_to_today,
-    sync_rows_from_parse,
-)
+from pms_platform.domain.charts_rows import dashboard_rows, raise_range_to_today
 from pms_platform.market_data.client_portfolio_dashboard import bhav_symbol
 from pms_platform.feature_flags import approval_workflow_enabled
 from pms_platform.market_data.client_portfolio_parse import _to_decimal
@@ -170,11 +165,9 @@ def build_charts_dashboard(
         )
         names = parse_charts_range(path)
         if workflow:
-            sync_rows_from_parse(session, names)
-            session.flush()
-            names = merge_db_into_parsed(session, names)
+            names = dashboard_rows(session, names)
     elif workflow:
-        names = parsed_rows_from_db(session)
+        names = dashboard_rows(session, None)
         if not names:
             empty["error"] = (
                 "Charts.xlsx not found under DailyEditFiles "

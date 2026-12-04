@@ -1692,6 +1692,13 @@ export const api = {
     const query = params.toString();
     return request<PivotDashboard>(`/strategy/pivot/dashboard${query ? `?${query}` : ""}`);
   },
+  addChartRow: (symbol: string) =>
+    request<{ excel_row: number; symbol: string; name: string }>("/strategy/charts/rows", {
+      method: "POST",
+      body: JSON.stringify({ symbol }),
+    }),
+  deleteChartRow: (excelRow: number) =>
+    request<{ excel_row: number }>(`/strategy/charts/rows/${excelRow}`, { method: "DELETE" }),
   getChartsDashboard: (asOf?: string | null) => {
     const params = new URLSearchParams();
     if (asOf) params.set("as_of", asOf);
