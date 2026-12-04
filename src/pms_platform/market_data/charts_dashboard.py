@@ -217,8 +217,9 @@ def build_charts_dashboard(
         trg_89 = levels["trg_89"]
         high = raw["high"]
         low = raw["low"]
+        listed = bhav_symbol(str(raw["symbol"]))
         row = {
-            "name": raw["name"],
+            "name": listed if listed != str(raw["symbol"]).strip().upper() else raw["name"],
             "symbol": raw["symbol"],
             "section": raw["section"],
             "excel_row": raw["excel_row"],

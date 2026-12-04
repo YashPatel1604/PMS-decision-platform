@@ -45,7 +45,7 @@ def _pivot_from_bar(bar: Any, *, as_of: date) -> dict[str, Any]:
 
 
 # Workbook name vs NSE bhav symbol. HEG Graphite trades as HEGRAPHITE (BE).
-_BHAV_ALIASES = {"HEGGRAPHITE": "HEGRAPHITE"}
+_BHAV_ALIASES = {"HEG": "HEGAM", "HEGGRAPHITE": "HEGRAPHITE"}
 
 
 def bhav_symbol(symbol: str) -> str:

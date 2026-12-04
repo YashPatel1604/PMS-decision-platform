@@ -313,6 +313,8 @@ def test_heggraphite_uses_nse_bhav_symbol() -> None:
     from pms_platform.market_data.client_portfolio_dashboard import bhav_symbol, _pick_bar
 
     assert bhav_symbol("HEGGraphite") == "HEGRAPHITE"
+    assert bhav_symbol("Heg") == "HEGAM"
     bar = _pick_bar({}, {"HEGRAPHITE": "be-bar"}, "HEGGRAPHITE")
     assert bar == "be-bar"
     assert _pick_bar({"HEGAM": "eq"}, {}, "HEGAM") == "eq"
+    assert _pick_bar({"HEGAM": "eq"}, {}, "HEG") == "eq"
